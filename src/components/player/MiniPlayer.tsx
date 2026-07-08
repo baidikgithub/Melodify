@@ -5,7 +5,7 @@ import { usePlayerStore } from '../../store/usePlayerStore';
 import { COLORS } from '../../theme';
 
 const MiniPlayer = () => {
-  const { currentSong, isPlaying, togglePlay } = usePlayerStore();
+  const { currentSong, isPlaying, togglePlay, nextSong } = usePlayerStore();
 
   if (!currentSong) return null;
 
@@ -25,7 +25,7 @@ const MiniPlayer = () => {
               <Play color={COLORS.text} size={24} fill={COLORS.text} />
             )}
           </TouchableOpacity>
-          <TouchableOpacity style={styles.controlButton}>
+          <TouchableOpacity style={styles.controlButton} onPress={nextSong}>
             <SkipForward color={COLORS.text} size={24} fill={COLORS.text} />
           </TouchableOpacity>
         </View>
