@@ -30,6 +30,8 @@ const LibraryScreen = ({ navigation }: any) => {
                 navigation.navigate('TrendingPlaylists');
               } else if (item.title === 'Trending Songs') {
                 navigation.navigate('TrendingSongs');
+              } else if (item.title === 'Artists') {
+                navigation.navigate('Artists');
               } else {
                 navigation.navigate('Playlist', {
                   playlist: {
