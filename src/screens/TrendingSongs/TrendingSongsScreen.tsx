@@ -9,8 +9,9 @@ import {
   SafeAreaView,
   RefreshControl,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
-import { ArrowLeft, MoreVertical, Play, Heart } from 'lucide-react-native';
+import { ArrowLeft, MoreVertical, Play, Heart, Search, X } from 'lucide-react-native';
 import { COLORS } from '../../theme';
 import { AudiusService } from '../../services/audius.service';
 import { AudiusTrack } from '../../types/audius';
@@ -20,12 +21,18 @@ const TrendingSongsScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [tracks, setTracks] = useState<AudiusTrack[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const { setCurrentSong, setQueue } = usePlayerStore();
 
   useEffect(() => {
     fetchTrendingTracks();
   }, []);
+
+  const filteredTracks = tracks.filter((t) =>
+    t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    t.user?.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const fetchTrendingTracks = async () => {
     if (!refreshing) setLoading(true);
@@ -63,8 +70,8 @@ const TrendingSongsScreen = ({ navigation }: any) => {
 
     setCurrentSong(song);
 
-    // Update queue with trending tracks
-    const queue = tracks.map(t => ({
+    // Update queue with current filtered tracks
+    const queue = filteredTracks.map(t => ({
       id: t.id,
       title: t.title,
       artist: t.user?.name || 'Unknown Artist',
@@ -133,6 +140,24 @@ const TrendingSongsScreen = ({ navigation }: any) => {
         <View style={{ width: 24 }} />
       </View>
 
+      <View style={styles.searchContainer}>
+        <View style={styles.searchBar}>
+          <Search color={COLORS.textSecondary} size={20} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search songs or artists..."
+            placeholderTextColor={COLORS.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery !== '' && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <X color={COLORS.textSecondary} size={18} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
       {error ? (
         <View style={styles.centerContainer}>
           <Text style={styles.errorText}>{error}</Text>
@@ -142,7 +167,7 @@ const TrendingSongsScreen = ({ navigation }: any) => {
         </View>
       ) : (
         <FlatList
-          data={tracks}
+          data={filteredTracks}
           keyExtractor={(item) => item.id}
           renderItem={renderTrackItem}
           contentContainerStyle={styles.listContent}
@@ -176,6 +201,26 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 20,
     fontWeight: 'bold',
+  },
+  searchContainer: {
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 48,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+  },
+  searchInput: {
+    flex: 1,
+    color: COLORS.text,
+    marginLeft: 10,
+    fontSize: 16,
   },
   centerContainer: {
     flex: 1,

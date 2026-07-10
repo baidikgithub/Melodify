@@ -11,8 +11,10 @@ interface ArtistState {
   error: string | null;
   hasMore: boolean;
   selectedCountry: string | null;
+  searchQuery: string;
   fetchArtists: (reset?: boolean) => Promise<void>;
   setSelectedCountry: (country: string | null) => void;
+  setSearchQuery: (query: string) => void;
   reset: () => void;
 }
 
@@ -25,6 +27,11 @@ export const useArtistStore = create<ArtistState>((set, get) => ({
   error: null,
   hasMore: true,
   selectedCountry: null,
+  searchQuery: '',
+
+  setSearchQuery: (query) => {
+    set({ searchQuery: query });
+  },
 
   setSelectedCountry: (country) => {
     const currentState = get();
