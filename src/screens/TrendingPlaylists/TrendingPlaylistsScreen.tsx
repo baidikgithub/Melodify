@@ -9,8 +9,9 @@ import {
   SafeAreaView,
   RefreshControl,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
-import { ArrowLeft, MoreVertical, Heart, Repeat, Calendar } from 'lucide-react-native';
+import { ArrowLeft, MoreVertical, Heart, Repeat, Calendar, Search, X } from 'lucide-react-native';
 import { COLORS } from '../../theme';
 import { AudiusService } from '../../services/audius.service';
 import { AudiusPlaylist } from '../../types/audius';
@@ -22,11 +23,17 @@ const TrendingPlaylistsScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [playlists, setPlaylists] = useState<AudiusPlaylist[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPlaylists();
   }, []);
+
+  const filteredPlaylists = playlists.filter((p) =>
+    p.playlist_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    p.user?.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const fetchPlaylists = async () => {
     if (!refreshing) setLoading(true);
@@ -153,6 +160,24 @@ const TrendingPlaylistsScreen = ({ navigation }: any) => {
         <View style={{ width: 24 }} />
       </View>
 
+      <View style={styles.searchContainer}>
+        <View style={styles.searchBar}>
+          <Search color={COLORS.textSecondary} size={20} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search playlists or artists..."
+            placeholderTextColor={COLORS.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery !== '' && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <X color={COLORS.textSecondary} size={18} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
       {error ? (
         <View style={styles.centerContainer}>
           <Text style={styles.errorText}>{error}</Text>
@@ -162,7 +187,7 @@ const TrendingPlaylistsScreen = ({ navigation }: any) => {
         </View>
       ) : (
         <FlatList
-          data={playlists}
+          data={filteredPlaylists}
           keyExtractor={(item) => item.id}
           renderItem={renderPlaylistItem}
           contentContainerStyle={styles.listContent}
@@ -196,6 +221,26 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 20,
     fontWeight: 'bold',
+  },
+  searchContainer: {
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 48,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+  },
+  searchInput: {
+    flex: 1,
+    color: COLORS.text,
+    marginLeft: 10,
+    fontSize: 16,
   },
   centerContainer: {
     flex: 1,

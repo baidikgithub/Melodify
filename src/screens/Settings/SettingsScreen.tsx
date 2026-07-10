@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, SafeAreaView } from 'react-native';
-import { ArrowLeft, Bell, Shield, CircleHelp, Info, Languages, Download } from 'lucide-react-native';
+import { ArrowLeft, Bell, Shield, CircleHelp, Info, Languages, Download, Moon } from 'lucide-react-native';
 import { COLORS } from '../../theme';
+import { useTheme } from '../../context/ThemeContext';
 
 const SettingsScreen = ({ navigation }: any) => {
+  const { isDark, toggleTheme } = useTheme();
   const [notifications, setNotifications] = useState(true);
-  const [darkMode, setDarkMode] = useState(true);
   const [highQuality, setHighQuality] = useState(false);
 
   const renderSettingItem = (icon: any, title: string, value?: any, onValueChange?: (val: any) => void) => (
@@ -40,6 +41,7 @@ const SettingsScreen = ({ navigation }: any) => {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.sectionTitle}>Preferences</Text>
         <View style={styles.section}>
+          {renderSettingItem(<Moon color={COLORS.textSecondary} size={20} />, 'Dark Mode', isDark, toggleTheme)}
           {renderSettingItem(<Bell color={COLORS.textSecondary} size={20} />, 'Notifications', notifications, setNotifications)}
           {renderSettingItem(<Languages color={COLORS.textSecondary} size={20} />, 'Language', 'English')}
           {renderSettingItem(<Download color={COLORS.textSecondary} size={20} />, 'Audio Quality', highQuality, setHighQuality)}

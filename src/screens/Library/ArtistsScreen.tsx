@@ -8,46 +8,19 @@ import {
   SafeAreaView,
   RefreshControl,
   TouchableOpacity,
-  ScrollView,
   Modal,
   TextInput,
   Animated as RNAnimated,
+  Platform,
 } from 'react-native';
 import { useArtistStore } from '../../store/useArtistStore';
 import ArtistCard from '../../components/cards/ArtistCard';
 import { COLORS } from '../../theme';
 import Skeleton from '../../components/common/Skeleton';
-import { ChevronLeft, RefreshCcw, AlertCircle, Filter, Search, X } from 'lucide-react-native';
+import { ChevronLeft, RefreshCcw, AlertCircle, Search, X, ChevronDown, Check } from 'lucide-react-native';
 import { COUNTRIES } from '../../constants/countries';
 
 const ARTIST_ITEM_HEIGHT = 80;
-
-const FilterChip = ({ label, flag, active, onPress }: any) => {
-  const scaleAnim = useRef(new RNAnimated.Value(1)).current;
-
-  const handlePress = () => {
-    RNAnimated.sequence([
-      RNAnimated.timing(scaleAnim, { toValue: 0.95, duration: 100, useNativeDriver: true }),
-      RNAnimated.timing(scaleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
-    ]).start();
-    onPress();
-  };
-
-  return (
-    <TouchableOpacity onPress={handlePress} activeOpacity={0.8}>
-      <RNAnimated.View
-        style={[
-          styles.chip,
-          active && styles.activeChip,
-          { transform: [{ scale: scaleAnim }] },
-        ]}
-      >
-        <Text style={styles.chipFlag}>{flag}</Text>
-        <Text style={[styles.chipLabel, active && styles.activeChipLabel]}>{label}</Text>
-      </RNAnimated.View>
-    </TouchableOpacity>
-  );
-};
 
 const ArtistsScreen = ({ navigation }: any) => {
   const {
@@ -59,19 +32,36 @@ const ArtistsScreen = ({ navigation }: any) => {
     hasMore,
     selectedCountry,
     setSelectedCountry,
+    searchQuery,
+    setSearchQuery,
   } = useArtistStore();
 
-  const [isFilterModalVisible, setFilterModalVisible] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [isDropdownVisible, setDropdownVisible] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
 
   useEffect(() => {
     fetchArtists(true);
   }, []);
 
   const filteredArtists = useMemo(() => {
-    if (!selectedCountry) return artists;
-    return artists.filter((a) => a.country === selectedCountry);
-  }, [artists, selectedCountry]);
+    return artists.filter((a) => {
+      const matchesCountry = !selectedCountry || a.country === selectedCountry;
+      const matchesSearch = !searchQuery || a.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCountry && matchesSearch;
+    });
+  }, [artists, selectedCountry, searchQuery]);
+
+  const selectedCountryLabel = useMemo(() => {
+    if (!selectedCountry) return 'All Countries';
+    const country = COUNTRIES.find(c => c.code === selectedCountry);
+    return country ? `${country.flag} ${country.name}` : 'All Countries';
+  }, [selectedCountry]);
+
+  const filteredCountries = useMemo(() => {
+    return COUNTRIES.filter(c =>
+      c.name.toLowerCase().includes(countrySearch.toLowerCase())
+    );
+  }, [countrySearch]);
 
   const handleRefresh = useCallback(() => {
     fetchArtists(true);
@@ -93,23 +83,6 @@ const ArtistsScreen = ({ navigation }: any) => {
       onPress={() => {}}
     />
   ), []);
-
-  const keyExtractor = useCallback((item: any) => item.id, []);
-
-  const getItemLayout = useCallback((_: any, index: number) => ({
-    length: ARTIST_ITEM_HEIGHT,
-    offset: ARTIST_ITEM_HEIGHT * index,
-    index,
-  }), []);
-
-  const renderFooter = useCallback(() => {
-    if (!isLoadingMore) return <View style={styles.footerPadding} />;
-    return (
-      <View style={styles.footerLoader}>
-        <ActivityIndicator color={COLORS.primary} size="small" />
-      </View>
-    );
-  }, [isLoadingMore]);
 
   const renderEmpty = useCallback(() => {
     if (isLoading) {
@@ -142,148 +115,136 @@ const ArtistsScreen = ({ navigation }: any) => {
       );
     }
 
-    if (selectedCountry && filteredArtists.length === 0) {
-        return (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>
-                {isLoadingMore
-                  ? `Searching for artists from this country...`
-                  : `No artists found from this country.`}
-              </Text>
-              {hasMore && isLoadingMore && (
-                  <ActivityIndicator color={COLORS.primary} style={{marginTop: 20}} />
-              )}
-            </View>
-          );
-    }
+    const message = searchQuery || selectedCountry
+      ? "No artists match your search or filter."
+      : "No artists found.";
 
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyText}>No artists found.</Text>
+        <Text style={styles.emptyText}>{message}</Text>
+        {hasMore && isLoadingMore && (
+            <ActivityIndicator color={COLORS.primary} style={{marginTop: 20}} />
+        )}
       </View>
     );
-  }, [isLoading, error, fetchArtists, selectedCountry, filteredArtists.length, hasMore, isLoadingMore]);
-
-  const filteredCountries = useMemo(() => {
-    return COUNTRIES.filter(c =>
-      c.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [searchQuery]);
+  }, [isLoading, error, fetchArtists, selectedCountry, searchQuery, hasMore, isLoadingMore]);
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* Header */}
       <View style={styles.header}>
-        <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                <ChevronLeft color={COLORS.text} size={28} />
-            </TouchableOpacity>
-            <Text style={styles.title}>Artists</Text>
-            <TouchableOpacity
-                style={styles.filterIcon}
-                onPress={() => setFilterModalVisible(true)}
-            >
-                <Filter color={COLORS.text} size={24} />
-            </TouchableOpacity>
+        <View style={styles.headerTop}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <ChevronLeft color={COLORS.text} size={28} />
+          </TouchableOpacity>
+          <Text style={styles.title}>Artists</Text>
         </View>
 
-        <View>
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterBar}
-            >
-                {COUNTRIES.slice(0, 10).map((c) => (
-                    <FilterChip
-                        key={c.id}
-                        label={c.name}
-                        flag={c.flag}
-                        active={selectedCountry === c.code}
-                        onPress={() => setSelectedCountry(c.code)}
-                    />
-                ))}
-            </ScrollView>
+        {/* Search Bar */}
+        <View style={styles.searchBarContainer}>
+          <View style={styles.searchBar}>
+            <Search color={COLORS.textSecondary} size={20} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search artists..."
+              placeholderTextColor={COLORS.textSecondary}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              clearButtonMode="while-editing"
+            />
+            {searchQuery !== '' && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <X color={COLORS.textSecondary} size={18} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
+
+        {/* Country Dropdown Selector */}
+        <TouchableOpacity
+          style={styles.dropdownTrigger}
+          onPress={() => setDropdownVisible(true)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.dropdownContent}>
+            <Text style={styles.dropdownText}>{selectedCountryLabel}</Text>
+            <ChevronDown color={COLORS.textSecondary} size={20} />
+          </View>
+        </TouchableOpacity>
       </View>
 
+      {/* Artist List */}
       <FlatList
         data={filteredArtists}
         renderItem={renderItem}
-        keyExtractor={keyExtractor}
+        keyExtractor={(item) => item.id}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
-        ListFooterComponent={renderFooter}
+        ListFooterComponent={() => (
+          isLoadingMore ? (
+            <View style={styles.footerLoader}>
+              <ActivityIndicator color={COLORS.primary} size="small" />
+            </View>
+          ) : <View style={{ height: 20 }} />
+        )}
         ListEmptyComponent={renderEmpty}
         refreshControl={
           <RefreshControl
             refreshing={false}
             onRefresh={handleRefresh}
             tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
           />
         }
-        getItemLayout={getItemLayout}
-        initialNumToRender={10}
-        maxToRenderPerBatch={10}
-        windowSize={5}
-        removeClippedSubviews={true}
+        removeClippedSubviews={Platform.OS === 'android'}
         contentContainerStyle={styles.listContent}
       />
 
+      {/* Country Selection Modal (Dropdown) */}
       <Modal
-        visible={isFilterModalVisible}
-        animationType="slide"
+        visible={isDropdownVisible}
+        animationType="fade"
         transparent={true}
-        onRequestClose={() => setFilterModalVisible(false)}
+        onRequestClose={() => setDropdownVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-                <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>Select Country</Text>
-                    <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-                        <X color={COLORS.text} size={24} />
-                    </TouchableOpacity>
-                </View>
-
-                <View style={styles.searchBar}>
-                    <Search color={COLORS.textSecondary} size={20} />
-                    <TextInput
-                        style={styles.searchInput}
-                        placeholder="Search countries..."
-                        placeholderTextColor={COLORS.textSecondary}
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                    />
-                </View>
-
-                <FlatList
-                    data={filteredCountries}
-                    keyExtractor={(item) => item.id}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity
-                            style={[
-                                styles.countryItem,
-                                selectedCountry === item.code && styles.activeCountryItem
-                            ]}
-                            onPress={() => {
-                                setSelectedCountry(item.code);
-                                setFilterModalVisible(false);
-                            }}
-                        >
-                            <Text style={styles.countryFlag}>{item.flag}</Text>
-                            <Text style={[
-                                styles.countryName,
-                                selectedCountry === item.code && styles.activeCountryName
-                            ]}>
-                                {item.name}
-                            </Text>
-                            {selectedCountry === item.code && (
-                                <View style={styles.activeIndicator} />
-                            )}
-                        </TouchableOpacity>
-                    )}
-                />
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setDropdownVisible(false)}
+        >
+          <View style={styles.dropdownModal}>
+            <View style={styles.dropdownSearchContainer}>
+              <Search color={COLORS.textSecondary} size={16} />
+              <TextInput
+                style={styles.dropdownSearchInput}
+                placeholder="Filter countries..."
+                placeholderTextColor={COLORS.textSecondary}
+                value={countrySearch}
+                onChangeText={setCountrySearch}
+                autoFocus
+              />
             </View>
-        </View>
+            <FlatList
+              data={filteredCountries}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={styles.countryOption}
+                  onPress={() => {
+                    setSelectedCountry(item.code);
+                    setDropdownVisible(false);
+                    setCountrySearch('');
+                  }}
+                >
+                  <Text style={styles.countryOptionText}>{item.flag} {item.name}</Text>
+                  {selectedCountry === item.code && (
+                    <Check color={COLORS.primary} size={18} />
+                  )}
+                </TouchableOpacity>
+              )}
+              style={styles.countryList}
+            />
+          </View>
+        </TouchableOpacity>
       </Modal>
     </SafeAreaView>
   );
@@ -295,13 +256,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   header: {
-    paddingTop: 20,
+    paddingTop: 10,
+    paddingHorizontal: 20,
+    backgroundColor: COLORS.background,
+    zIndex: 10,
   },
-  headerRow: {
+  headerTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   backButton: {
     marginRight: 16,
@@ -310,43 +273,44 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 28,
     fontWeight: 'bold',
-    flex: 1,
   },
-  filterIcon: {
-    padding: 8,
-    backgroundColor: COLORS.card,
-    borderRadius: 12,
+  searchBarContainer: {
+    marginBottom: 16,
   },
-  filterBar: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  chip: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    marginRight: 10,
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 48,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: 'rgba(255,255,255,0.05)',
   },
-  activeChip: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  chipFlag: {
-    fontSize: 16,
-    marginRight: 6,
-  },
-  chipLabel: {
+  searchInput: {
+    flex: 1,
     color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '600',
+    marginLeft: 10,
+    fontSize: 16,
   },
-  activeChipLabel: {
-    color: COLORS.white,
+  dropdownTrigger: {
+    backgroundColor: COLORS.card,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+  },
+  dropdownContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  dropdownText: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '500',
   },
   listContent: {
     paddingBottom: 20,
@@ -354,9 +318,6 @@ const styles = StyleSheet.create({
   footerLoader: {
     paddingVertical: 20,
     alignItems: 'center',
-  },
-  footerPadding: {
-    height: 20,
   },
   skeletonContainer: {
     padding: 16,
@@ -371,11 +332,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   errorContainer: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 40,
-    marginTop: 100,
+    marginTop: 60,
   },
   errorTitle: {
     color: COLORS.text,
@@ -405,10 +365,9 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   emptyContainer: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 100,
+    marginTop: 60,
     paddingHorizontal: 40,
   },
   emptyText: {
@@ -418,72 +377,52 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: COLORS.card,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    height: '80%',
-    padding: 24,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    padding: 20,
   },
-  modalTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: 'bold',
+  dropdownModal: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    width: '100%',
+    maxHeight: '60%',
+    padding: 16,
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
   },
-  searchBar: {
+  dropdownSearchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 20,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    marginBottom: 12,
+    height: 40,
   },
-  searchInput: {
+  dropdownSearchInput: {
     flex: 1,
-    height: 48,
     color: COLORS.text,
-    marginLeft: 10,
-    fontSize: 16,
+    marginLeft: 8,
+    fontSize: 14,
   },
-  countryItem: {
+  countryList: {
+    marginTop: 4,
+  },
+  countryOption: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.05)',
   },
-  activeCountryItem: {
-    backgroundColor: 'rgba(124, 58, 237, 0.1)',
-    marginHorizontal: -24,
-    paddingHorizontal: 24,
-  },
-  countryFlag: {
-    fontSize: 24,
-    marginRight: 16,
-  },
-  countryName: {
-    color: COLORS.textSecondary,
-    fontSize: 18,
-    flex: 1,
-  },
-  activeCountryName: {
-    color: COLORS.primary,
-    fontWeight: 'bold',
-  },
-  activeIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.primary,
+  countryOptionText: {
+    color: COLORS.text,
+    fontSize: 16,
   },
 });
 

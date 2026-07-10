@@ -1,21 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, FlatList, SafeAreaView, RefreshControl, TouchableOpacity } from 'react-native';
-import { Bell } from 'lucide-react-native';
+import { Bell, Music } from 'lucide-react-native';
 import { COLORS } from '../../theme';
 import SongCard from '../../components/cards/SongCard';
 import ArtistCard from '../../components/cards/ArtistCard';
-import { usePlayerStore, Song } from '../../store/usePlayerStore';
+import { usePlayerStore } from '../../store/usePlayerStore';
+import { useArtistStore } from '../../store/useArtistStore';
 import Loader from '../../components/common/Loader';
 import { AudiusService } from '../../services/audius.service';
-import { AudiusTrack, AudiusPlaylist, AudiusUser } from '../../types/audius';
+import { AudiusTrack, AudiusPlaylist } from '../../types/audius';
+import { MusicBrainzArtist } from '../../types/musicbrainz';
+import { ChevronRight } from 'lucide-react-native';
 
 const HomeScreen = ({ navigation }: any) => {
   const { setCurrentSong, setQueue } = usePlayerStore();
+  const { artists, fetchArtists } = useArtistStore();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [trendingTracks, setTrendingTracks] = useState<AudiusTrack[]>([]);
   const [trendingPlaylists, setTrendingPlaylists] = useState<AudiusPlaylist[]>([]);
-  const [trendingArtists, setTrendingArtists] = useState<AudiusUser[]>([]);
 
   useEffect(() => {
     loadData();
@@ -24,16 +27,32 @@ const HomeScreen = ({ navigation }: any) => {
   const loadData = async () => {
     if (!refreshing) setLoading(true);
     try {
-      const [tracks, playlists, artists] = await Promise.all([
+      const results = await Promise.allSettled([
         AudiusService.getTrendingTracks(),
         AudiusService.getTrendingPlaylists(),
-        AudiusService.getTrendingArtists(),
+        fetchArtists(true),
       ]);
-      setTrendingTracks(tracks);
-      setTrendingPlaylists(playlists);
-      setTrendingArtists(artists);
+
+      const [tracksRes, playlistsRes, artistsRes] = results;
+
+      if (tracksRes.status === 'fulfilled') {
+        setTrendingTracks(tracksRes.value || []);
+      } else {
+        console.error('Error loading trending tracks:', tracksRes.reason);
+      }
+
+      if (playlistsRes.status === 'fulfilled') {
+        setTrendingPlaylists(playlistsRes.value || []);
+      } else {
+        console.error('Error loading trending playlists:', playlistsRes.reason);
+      }
+
+      if (artistsRes.status === 'rejected') {
+        console.error('Error loading top artists:', artistsRes.reason);
+      }
+
     } catch (error) {
-      console.error('Error loading Home data:', error);
+      console.error('Critical error loading Home data:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -99,7 +118,10 @@ const HomeScreen = ({ navigation }: any) => {
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <View>
-              <Text style={styles.greeting}>Good Morning</Text>
+              <View style={styles.brandContainer}>
+                <Music color={COLORS.primary} size={32} style={styles.logo} />
+                <Text style={styles.greeting}>Melodify</Text>
+              </View>
               <Text style={styles.subtitle}>Discover something new</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.navigate('Notifications')}>
@@ -109,9 +131,18 @@ const HomeScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Trending Tracks</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Trending Songs</Text>
+            <TouchableOpacity
+              style={styles.moreButton}
+              onPress={() => navigation.navigate('Library', { screen: 'TrendingSongs' })}
+            >
+              <Text style={styles.moreText}>More</Text>
+              <ChevronRight color={COLORS.primary} size={16} />
+            </TouchableOpacity>
+          </View>
           <FlatList
-            data={trendingTracks}
+            data={trendingTracks.slice(0, 5)}
             horizontal
             showsHorizontalScrollIndicator={false}
             keyExtractor={(item) => item.id}
@@ -128,9 +159,18 @@ const HomeScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Trending Playlists</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Trending Playlists</Text>
+            <TouchableOpacity
+              style={styles.moreButton}
+              onPress={() => navigation.navigate('Library', { screen: 'TrendingPlaylists' })}
+            >
+              <Text style={styles.moreText}>More</Text>
+              <ChevronRight color={COLORS.primary} size={16} />
+            </TouchableOpacity>
+          </View>
           <FlatList
-            data={trendingPlaylists}
+            data={trendingPlaylists.slice(0, 5)}
             horizontal
             showsHorizontalScrollIndicator={false}
             keyExtractor={(item) => item.id}
@@ -147,17 +187,28 @@ const HomeScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Featured Artists</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Top Artists</Text>
+            <TouchableOpacity
+              style={styles.moreButton}
+              onPress={() => navigation.navigate('Library', { screen: 'Artists' })}
+            >
+              <Text style={styles.moreText}>More</Text>
+              <ChevronRight color={COLORS.primary} size={16} />
+            </TouchableOpacity>
+          </View>
           <FlatList
-            data={trendingArtists}
+            data={artists.slice(0, 5)}
             horizontal
             showsHorizontalScrollIndicator={false}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <ArtistCard
                 name={item.name}
-                image={item.profile_picture['150x150']}
-                onPress={() => navigation.navigate('Profile', { userId: item.id })}
+                type={item.type}
+                country={item.country}
+                disambiguation={item.disambiguation}
+                onPress={() => {}}
               />
             )}
             contentContainerStyle={styles.listContent}
@@ -189,6 +240,13 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
   },
+  brandContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logo: {
+    marginRight: 10,
+  },
   subtitle: {
     color: COLORS.textSecondary,
     fontSize: 16,
@@ -197,12 +255,27 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 24,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
   sectionTitle: {
     color: COLORS.text,
     fontSize: 20,
     fontWeight: 'bold',
-    marginLeft: 20,
-    marginBottom: 16,
+  },
+  moreButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  moreText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: '600',
+    marginRight: 4,
   },
   listContent: {
     paddingLeft: 20,
